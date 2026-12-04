@@ -23,7 +23,7 @@
 
 ## 💩 Bullshit Score (optional)
 
-Every feed post gets a 0–100 score in its top-right corner, rated by OpenAI on substance, evidence, originality, self-promotion, engagement bait, corporate speak and AI slop. **Green** (0–30) = keep reading, **amber** (31–60) = skip, **red** (61–100) = bullshit. Hover it for the reason and the post's actual takeaway, if it has one.
+Every feed post gets a 0–100 score in its top-right corner, rated by OpenAI for fake, performative and manipulative content: invented anecdotes, manufactured lessons, humblebrags, corporate theatre, engagement farming. Honest promotion, news, opinions and humour are left alone. **Green** = keep (50 or less), **red** = bullshit (above 50). Hover it for the reason.
 
 To turn it on: click the extension icon → **💩 Bullshit Score settings**, tick the box, paste your own [OpenAI API key](https://platform.openai.com/api-keys) and click **Test key**. It uses `gpt-6-luna` (OpenAI's low-cost model) by default, scores only posts you scroll to, and caches every score, so each post is rated once.
 

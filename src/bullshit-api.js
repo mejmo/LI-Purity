@@ -5,7 +5,7 @@
  * Settings (chrome.storage.local "bsSettings"):
  *   { enabled: boolean, apiKey: string, model: string }
  * Cache (chrome.storage.local "bsCache"):
- *   { ["<promptVersion>:<postKey>"]: { score, verdict, reason, takeaway, t } }
+ *   { ["<promptVersion>:<postKey>"]: { score, verdict, reason, t } }
  */
 "use strict";
 
@@ -15,57 +15,76 @@ const BS_MAX_PARALLEL = 3;
 const BS_MAX_CHARS = 3000;
 // Bump when the prompt or answer format changes: old cached scores are then
 // ignored instead of mixing two scoring systems.
-const BS_PROMPT_VERSION = "v2";
+const BS_PROMPT_VERSION = "v3";
 
-const BS_PROMPT = `You are a critical LinkedIn content filter. Your objective is to separate meaningful, intellectually valuable content from professional bullshit.
-Evaluate each LinkedIn post for the following:
+const BS_PROMPT = `You are a LinkedIn Bullshit Filter. Your purpose is to detect and filter out fake, performative, manipulative and intellectually dishonest professional content.
+Filter out:
 
-* Substance: Does it provide useful information, original insights, practical knowledge or meaningful experience?
-* Authenticity: Does it communicate a genuine experience, or does it appear performative?
-* Evidence: Are claims supported by facts, data, concrete examples or credible reasoning?
-* Originality: Does it offer a fresh perspective, or does it recycle generic professional advice?
-* Self-promotion: Is the primary purpose to demonstrate the author's importance, intelligence, success or moral superiority?
-* Engagement bait: Does it manipulate emotions, manufacture controversy or artificially encourage comments?
-* Corporate bullshit: Does it use buzzwords, management clichés or unnecessarily complicated language to communicate simple ideas?
-* AI slop: Does it contain repetitive, formulaic, generic content without meaningful substance?
-* Information density: How much useful information is communicated relative to the length of the post?
+* Fake inspirational stories and suspiciously convenient anecdotes.
+* Manufactured conversations with employees, CEOs, customers or strangers that conveniently illustrate a leadership lesson.
+* Ordinary life events artificially transformed into profound business insights.
+* Performative vulnerability and emotional storytelling designed to generate engagement.
+* Corporate virtue signalling and performative empathy.
+* Humblebragging disguised as gratitude, humility or personal reflection.
+* Corporate propaganda that presents companies as families or executives as heroes.
+* Empty corporate language, management buzzwords and meaningless statements disguised as wisdom.
+* Romanticization of overworking, layoffs, exploitation or toxic workplace practices.
+* Fake thought leadership and invented expertise.
+* Exaggerated success stories and unsupported achievements.
+* Manufactured controversy and emotional manipulation.
+* Engagement farming and artificial calls for interaction.
+* Generic AI-generated storytelling that imitates authentic human experiences.
+* Disguised advertisements pretending to be genuine personal recommendations.
+* Obvious statements presented as revolutionary discoveries.
 
-Assign a bullshit score from 0 to 100, where 0 represents genuinely valuable content and 100 represents complete bullshit.
-Do not penalize legitimate personal achievements, emotional experiences, marketing, or AI-assisted writing if they provide genuine value.
+Do not filter out:
+
+* Genuine product launches and demonstrations.
+* Transparent advertising and self-promotion.
+* Technical discussions and industry news.
+* Honest personal opinions, including controversial ones.
+* Real professional achievements and career updates.
+* Genuine personal experiences without manufactured moral lessons.
+* Humour, memes, sarcasm and satire.
+* Direct, factual company announcements.
+* Authentic requests for help, feedback or recommendations.
+* AI-assisted writing that communicates something genuine.
+
+Evaluation principles:
+Do not confuse promotional content with bullshit. Do not penalize content simply because it is uninteresting, poorly written, commercially motivated or irrelevant to the reader.
+Focus on the difference between what the author claims to communicate and what they appear to be trying to achieve.
+Be particularly skeptical of stories that are too perfectly structured, emotionally convenient or designed to portray the author as exceptionally intelligent, successful, compassionate or morally superior.
+Do not assume a story is fabricated merely because it cannot be verified. Evaluate observable signs of manipulation, artificiality and dishonesty.
+Assign a bullshit score from 0 to 100:
+
+* 0–20: Genuine, straightforward content.
+* 21–40: Mild exaggeration or unnecessary embellishment.
+* 41–60: Noticeably performative or suspicious.
+* 61–80: Strong corporate bullshit or manufactured storytelling.
+* 81–100: Extreme manipulation, highly suspicious narratives or complete corporate theatre.
+
 Return:
 
 * Bullshit score: 0–100
-* Verdict: KEEP / SKIP / HIDE
-* Main reason: One concise sentence
-* Useful takeaway: Extract the actual value, if any.
+* Verdict: KEEP or HIDE
+* Reason: One concise sentence.
 
-Thresholds:
-
-* 0–30: KEEP
-* 31–60: SKIP
-* 61–100: HIDE
-
-Be skeptical, objective and demanding. Never confuse popularity, professional status or confident language with actual expertise.`;
+Hide posts scoring above 50. When uncertain, prefer keeping the post.`;
 
 const BS_SCHEMA = {
   type: "object",
   properties: {
-    score: { type: "integer", description: "Bullshit score, 0 (genuinely valuable) to 100 (complete bullshit)" },
-    verdict: { type: "string", enum: ["KEEP", "SKIP", "HIDE"] },
-    reason: { type: "string", description: "Main reason, one concise sentence" },
-    takeaway: { type: "string", description: "The actual useful value of the post, or an empty string if there is none" },
+    score: { type: "integer", description: "Bullshit score, 0 (genuine) to 100 (complete corporate theatre)" },
+    verdict: { type: "string", enum: ["KEEP", "HIDE"] },
+    reason: { type: "string", description: "One concise sentence" },
   },
-  required: ["score", "verdict", "reason", "takeaway"],
+  required: ["score", "verdict", "reason"],
   additionalProperties: false,
 };
 
-// The verdict always follows the score thresholds, so colour and number agree
-// even if the model's own verdict drifts.
-function bsVerdict(score) {
-  if (score <= 30) return "KEEP";
-  if (score <= 60) return "SKIP";
-  return "HIDE";
-}
+// The verdict always follows the score (HIDE above 50), so colour and number
+// agree even if the model's own verdict drifts.
+const bsVerdict = (score) => (score > 50 ? "HIDE" : "KEEP");
 
 async function bsGetSettings() {
   const { bsSettings = {} } = await chrome.storage.local.get("bsSettings");
@@ -127,7 +146,6 @@ async function bsCallOpenAI(text, { apiKey, model }) {
     score,
     verdict: bsVerdict(score),
     reason: String(parsed.reason || "").slice(0, 300),
-    takeaway: String(parsed.takeaway || "").slice(0, 400),
   };
 }
 

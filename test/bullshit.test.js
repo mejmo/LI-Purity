@@ -37,8 +37,8 @@ test("badges: scores posts with text, shows score and reason", async () => {
       if (m.type === "lip:bs-settings") return { enabled: true };
       if (m.type === "lip:bs-score") {
         return m.key === "AAA"
-          ? { ok: true, score: 88, verdict: "HIDE", reason: "Hustle-flavoured nothing.", takeaway: "" }
-          : { ok: true, score: 12, verdict: "KEEP", reason: "Actual numbers.", takeaway: "Switching the pool cut p99 by 31%." };
+          ? { ok: true, score: 88, verdict: "HIDE", reason: "Hustle-flavoured nothing." }
+          : { ok: true, score: 12, verdict: "KEEP", reason: "Actual numbers." };
       }
     },
   });
@@ -50,8 +50,7 @@ test("badges: scores posts with text, shows score and reason", async () => {
 
   assert.equal(badge(document, "AAA").textContent, "88", "just the number");
   assert.equal(badge(document, "AAA").dataset.state, "hide");
-  assert.equal(badge(document, "AAA").title, "Bullshit Score 88/100 · HIDE\n\nHustle-flavoured nothing.\n\nTakeaway: none");
-  assert.match(badge(document, "CCC").title, /Takeaway: Switching the pool cut p99 by 31%\./);
+  assert.equal(badge(document, "AAA").title, "Bullshit Score 88/100 · HIDE\n\nHustle-flavoured nothing.");
   assert.equal(badge(document, "CCC").dataset.state, "keep");
   assert.equal(badge(document, "BBB"), null);
 });
@@ -80,15 +79,15 @@ test("badges: re-added after LinkedIn re-renders a post", async () => {
   const { document } = loadPage(FEED, {
     script: "bullshit.js",
     beforeScript: fakeIntersectionObserver,
-    respond: (m) => (m.type === "lip:bs-settings" ? { enabled: true } : { ok: true, score: 50, verdict: "SKIP", reason: "Meh.", takeaway: "" }),
+    respond: (m) => (m.type === "lip:bs-settings" ? { enabled: true } : { ok: true, score: 51, verdict: "HIDE", reason: "Meh." }),
   });
   await sleep(100);
   const post = document.querySelector("[componentkey='update-card-focusAAA']");
   post.replaceWith(post.cloneNode(true)); // fresh node, badge copied…
   document.querySelector("[componentkey='update-card-focusAAA'] > .lip-bs").remove(); // …then dropped
   await sleep(500);
-  assert.equal(badge(document, "AAA").textContent, "50");
-  assert.equal(badge(document, "AAA").dataset.state, "skip", "31–60 is SKIP (amber)");
+  assert.equal(badge(document, "AAA").textContent, "51");
+  assert.equal(badge(document, "AAA").dataset.state, "hide", "above 50 is HIDE (red)");
 });
 
 // ---- background side: OpenAI call, cache, errors -----------------------------
@@ -125,7 +124,7 @@ const okResponse = (obj) => ({
 test("api: calls OpenAI once per post, then serves the cache", async () => {
   const api = loadApi({
     settings: { enabled: true, apiKey: "sk-test", model: "gpt-6-luna" },
-    fetchImpl: () => okResponse({ score: 140, verdict: "KEEP", reason: "Peak fluff.", takeaway: "" }),
+    fetchImpl: () => okResponse({ score: 140, verdict: "KEEP", reason: "Peak fluff." }),
   });
 
   const first = await api.handle({ type: "lip:bs-score", key: "AAA", text: LONG });
@@ -133,7 +132,7 @@ test("api: calls OpenAI once per post, then serves the cache", async () => {
   assert.equal(first.score, 100, "clamped to 0–100");
   assert.equal(first.reason, "Peak fluff.");
   assert.equal(first.verdict, "HIDE", "verdict follows the score thresholds, not the model");
-  assert.deepEqual(call0Schema(api), ["score", "verdict", "reason", "takeaway"]);
+  assert.deepEqual(call0Schema(api), ["score", "verdict", "reason"]);
 
   const call = api.calls[0];
   assert.equal(call.url, "https://api.openai.com/v1/responses");
@@ -145,8 +144,18 @@ test("api: calls OpenAI once per post, then serves the cache", async () => {
   const again = await api.handle({ type: "lip:bs-score", key: "AAA", text: LONG });
   assert.equal(again.cached, true);
   assert.equal(again.verdict, "HIDE");
-  assert.ok(api.store.bsCache["v2:AAA"], "cache key carries the prompt version");
+  assert.ok(api.store.bsCache["v3:AAA"], "cache key carries the prompt version");
   assert.equal(api.calls.length, 1);
+});
+
+test("api: verdict is HIDE only above 50", async () => {
+  for (const [score, verdict] of [[0, "KEEP"], [50, "KEEP"], [51, "HIDE"], [100, "HIDE"]]) {
+    const api = loadApi({
+      settings: { enabled: true, apiKey: "sk-test" },
+      fetchImpl: () => okResponse({ score, verdict: "KEEP", reason: "x" }),
+    });
+    assert.equal((await api.handle({ type: "lip:bs-score", key: "K", text: LONG })).verdict, verdict, `score ${score}`);
+  }
 });
 
 test("api: clear errors for no key, off, and a bad key", async () => {
