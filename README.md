@@ -2,7 +2,7 @@
 
 # LI Purity
 
-**Make LinkedIn browsing great again.** A small Chrome extension that strips ads and noise out of LinkedIn.
+**Make LinkedIn browsing great again.** A small Chrome extension that strips ads and noise out of LinkedIn, and rates every post with a **Bullshit Score**.
 
 [![CI](https://github.com/mejmo/LI-Purity/actions/workflows/ci.yml/badge.svg)](https://github.com/mejmo/LI-Purity/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/mejmo/LI-Purity?sort=semver)](https://github.com/mejmo/LI-Purity/releases/latest)
@@ -23,9 +23,16 @@
 
 ## 💩 Bullshit Score (optional)
 
-Every feed post gets a 0–100 score in its top-right corner, rated by OpenAI for fake, performative and manipulative content: invented anecdotes, manufactured lessons, humblebrags, corporate theatre, engagement farming. Honest promotion, news, opinions and humour are left alone. **Green** = keep (50 or less), **red** = bullshit (above 50). Hover it for the reason.
+<img src="docs/bullshit-score.png" width="620" alt="Two feed posts: a staged taxi-driver leadership story scored 84 in red with the reason, and a concrete latency write-up scored 9 in green">
 
-To turn it on: click the extension icon → **💩 Bullshit Score settings**, tick the box, paste your own [OpenAI API key](https://platform.openai.com/api-keys) and click **Test key**. It uses `gpt-6-luna` (OpenAI's low-cost model) by default, scores only posts you scroll to, and caches every score, so each post is rated once.
+Every feed post gets a 0–100 score in its top-right corner, rated by OpenAI for fake, performative and manipulative content: invented anecdotes, manufactured lessons, humblebrags, corporate theatre, engagement farming. Honest promotion, news, opinions and humour are left alone.
+
+- 🟢 **0–50: keep**. Genuine, or at most mildly embellished.
+- 🔴 **51–100: bullshit**. Performative, manufactured or manipulative.
+
+Hover the score for a one-sentence reason.
+
+**Turn it on:** click the extension icon → **💩 Bullshit Score settings**, tick the box, paste your own [OpenAI API key](https://platform.openai.com/api-keys) and click **Test key**. It uses `gpt-6-luna` (OpenAI's low-cost model) by default, scores only posts you scroll to, and caches every score, so each post is rated once. Your key stays in your browser; it is never part of this repository or the extension package.
 
 ## Stats
 
