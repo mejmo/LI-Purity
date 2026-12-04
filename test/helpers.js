@@ -5,19 +5,20 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { JSDOM } = require("jsdom");
 
-const CONTENT_JS = fs.readFileSync(path.join(__dirname, "..", "src", "content.js"), "utf8");
+const src = (file) => fs.readFileSync(path.join(__dirname, "..", "src", file), "utf8");
 
-function loadPage(html, { beforeScript } = {}) {
+// `respond(msg)` lets a test answer runtime messages (default: no answer).
+function loadPage(html, { beforeScript, script = "content.js", respond } = {}) {
   const dom = new JSDOM(html, { runScripts: "outside-only", pretendToBeVisual: true });
   const sent = [];
   dom.window.chrome = {
     runtime: {
-      sendMessage: async (msg) => { sent.push(msg); },
+      sendMessage: async (msg) => { sent.push(msg); return respond ? respond(msg) : undefined; },
       onMessage: { addListener() {} },
     },
   };
   if (beforeScript) beforeScript(dom.window);
-  dom.window.eval(CONTENT_JS);
+  dom.window.eval(src(script));
   return { window: dom.window, document: dom.window.document, sent };
 }
 

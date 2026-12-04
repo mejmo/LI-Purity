@@ -74,7 +74,7 @@ h1 { margin: 0; font-size: 15px; font-weight: 700; }
 .bar.zero { background: var(--bar-empty); }
 .day-label { font-size: 10px; color: var(--muted); margin-top: 3px; }
 
-footer { margin-top: 12px; text-align: right; }
+footer { margin-top: 12px; display: flex; justify-content: space-between; }
 button {
   background: none;
   border: 0;

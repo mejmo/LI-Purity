@@ -70,6 +70,8 @@ async function load() {
   renderStats(stats);
 }
 
+$("options").addEventListener("click", () => chrome.runtime.openOptionsPage());
+
 $("reset").addEventListener("click", async () => {
   if (!confirm("Reset all LI Purity stats?")) return;
   await chrome.runtime.sendMessage({ type: "lip:reset" });

@@ -1,0 +1,81 @@
+:root {
+  --bg: #f4f2ee;
+  --card: #ffffff;
+  --fg: #1d2226;
+  --muted: #666666;
+  --border: #dcdad5;
+  --accent: #16a34a;
+  --accent-fg: #ffffff;
+  --ok: #146c2e;
+  --err: #b42318;
+  --note: #fff8e6;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1b1f23;
+    --card: #2a2f35;
+    --fg: #e9e9e9;
+    --muted: #a0a0a0;
+    --border: #3a4047;
+    --accent: #22c55e;
+    --accent-fg: #0b1a10;
+    --ok: #4ade80;
+    --err: #f87171;
+    --note: #3a3320;
+  }
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+main { max-width: 620px; margin: 32px auto; padding: 0 16px; }
+header { display: flex; gap: 12px; align-items: center; margin-bottom: 16px; }
+h1 { margin: 0; font-size: 20px; }
+h2 { margin: 0 0 6px; font-size: 17px; }
+.muted, .hint { color: var(--muted); }
+.hint { font-size: 12px; margin: 4px 0 12px; }
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+
+label { display: block; font-weight: 600; margin-top: 14px; }
+.toggle { display: flex; gap: 8px; align-items: center; font-weight: 600; margin: 14px 0 6px; cursor: pointer; }
+.toggle input { width: 18px; height: 18px; }
+
+input[type="text"], input[type="password"] {
+  width: 100%;
+  margin-top: 4px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  font-family: ui-monospace, Consolas, monospace;
+}
+.row { display: flex; gap: 8px; align-items: center; }
+.row input { flex: 1; }
+
+button {
+  border: 0;
+  border-radius: 8px;
+  padding: 8px 16px;
+  background: var(--accent);
+  color: var(--accent-fg);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+button.secondary { background: transparent; color: var(--fg); border: 1px solid var(--border); }
+button.link { background: none; color: var(--muted); text-decoration: underline; padding: 8px 4px; margin-left: auto; }
+.row button { margin-top: 4px; }
+.actions { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+
+#status { min-height: 1.5em; margin: 10px 0 0; font-weight: 600; }
+#status.ok { color: var(--ok); }
+#status.err { color: var(--err); }
+
+.privacy { margin-top: 14px; padding: 10px 12px; border-radius: 8px; background: var(--note); font-size: 13px; }
+code { font-size: 12px; }

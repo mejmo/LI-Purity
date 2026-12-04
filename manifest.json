@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "LI Purity",
-  "version": "0.3.0",
-  "description": "Cleaner LinkedIn: removes promoted posts, sidebar ads and upsells, and deletes sponsored messages from your inbox.",
+  "version": "0.4.0",
+  "description": "Cleaner LinkedIn: removes promoted posts, sidebar ads and upsells, deletes sponsored messages, and rates posts for bullshit.",
   "icons": {
     "16": "icons/icon16.png",
     "32": "icons/icon32.png",
@@ -10,8 +10,13 @@
     "128": "icons/icon128.png"
   },
   "permissions": ["storage"],
+  "host_permissions": ["https://api.openai.com/*"],
   "background": {
     "service_worker": "src/background.js"
+  },
+  "options_ui": {
+    "page": "src/options.html",
+    "open_in_tab": true
   },
   "action": {
     "default_title": "LI Purity",
@@ -24,7 +29,7 @@
   "content_scripts": [
     {
       "matches": ["https://www.linkedin.com/*"],
-      "js": ["src/content.js"],
+      "js": ["src/content.js", "src/bullshit.js"],
       "css": ["src/content.css"],
       "run_at": "document_idle"
     }

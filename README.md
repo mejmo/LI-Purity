@@ -2,7 +2,7 @@
 
 # LI Purity
 
-**Make LinkedIn browsing great again.** A small Chrome extension that strips ads and noise out of LinkedIn.
+**Make LinkedIn browsing great again.** A small Chrome extension that strips ads and noise out of LinkedIn, and rates every post with a **Bullshit Score**.
 
 [![CI](https://github.com/mejmo/LI-Purity/actions/workflows/ci.yml/badge.svg)](https://github.com/mejmo/LI-Purity/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/mejmo/LI-Purity?sort=semver)](https://github.com/mejmo/LI-Purity/releases/latest)
@@ -10,6 +10,7 @@
 ![Manifest V3](https://img.shields.io/badge/Manifest-V3-16a34a)
 ![JavaScript](https://img.shields.io/badge/code-vanilla%20JS-F7DF1E?logo=javascript&logoColor=black)
 ![No tracking](https://img.shields.io/badge/tracking-none-0d9488)
+![OpenAI](https://img.shields.io/badge/Bullshit%20Score-OpenAI-412991?logo=openai&logoColor=white)
 
 ![Before and after: promoted posts, sidebar ads, puzzles, the Premium upsell and sponsored messages are gone](docs/before-after.png)
 
@@ -19,6 +20,19 @@
 - **Sidebar ads** and the **Today's puzzles** card
 - The **Premium / Advertise on LinkedIn** upsell card
 - **Sponsored messages**: hidden right away, then **permanently deleted** from your inbox on LinkedIn. InMail and normal conversations are never touched.
+
+## 💩 Bullshit Score (optional)
+
+<img src="docs/bullshit-score.png" width="620" alt="Two feed posts: a staged taxi-driver leadership story scored 84 in red with the reason, and a concrete latency write-up scored 9 in green">
+
+Every feed post gets a 0–100 score in its top-right corner, rated by OpenAI for fake, performative and manipulative content: invented anecdotes, manufactured lessons, humblebrags, corporate theatre, engagement farming. Honest promotion, news, opinions and humour are left alone.
+
+- 🟢 **0–50: keep**. Genuine, or at most mildly embellished.
+- 🔴 **51–100: bullshit**. Performative, manufactured or manipulative.
+
+Hover the score for a one-sentence reason.
+
+**Turn it on:** click the extension icon → **💩 Bullshit Score settings**, tick the box, paste your own [OpenAI API key](https://platform.openai.com/api-keys) and click **Test key**. It uses `gpt-6-luna` (OpenAI's low-cost model) by default, scores only posts you scroll to, and caches every score, so each post is rated once. Your key stays in your browser; it is never part of this repository or the extension package.
 
 ## Stats
 
@@ -41,7 +55,9 @@ To update, pull or download the new version, then click the reload icon on the e
 
 ## Privacy
 
-Everything runs locally in your browser. No data is collected or sent anywhere; the stats are stored in Chrome's local extension storage.
+Everything runs locally in your browser and nothing is collected; stats are stored in Chrome's local extension storage.
+
+The one exception is the optional Bullshit Score: when you turn it on, the text of the posts you scroll past is sent to OpenAI with your own API key, and nowhere else. The key stays in this browser.
 
 ## Development
 

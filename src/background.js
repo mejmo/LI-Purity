@@ -9,6 +9,8 @@
  */
 "use strict";
 
+importScripts("bullshit-api.js"); // Bullshit Score (bsHandleMessage)
+
 const KEEP_DAYS = 90;
 
 function dayKey(d = new Date()) {
@@ -53,6 +55,10 @@ chrome.runtime.onInstalled.addListener(async () => {
 });
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (typeof msg?.type === "string" && msg.type.startsWith("lip:bs-")) {
+    bsHandleMessage(msg).then(sendResponse);
+    return true; // async response
+  }
   const tabId = sender.tab?.id;
   switch (msg?.type) {
     case "lip:hello": // content script (re)started in a tab
