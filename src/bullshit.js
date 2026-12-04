@@ -27,23 +27,25 @@
     return post.getAttribute("data-urn") || null;
   }
 
+  // Profile and company links hold names and headlines ("CTO at … | Speaker |
+  // …"), never the post itself. A card made only of those — "Recommended for
+  // you", "Add to your feed" — has no post text and gets no score.
+  const PROFILE_LINKS = "a[href*='/in/'], a[href*='/company/'], a[href*='/school/'], a[href*='/showcase/']";
+
   // The post's own text: the longest text block that has no paragraphs inside
-  // (author headlines and buttons are short, so they lose).
+  // and isn't part of a profile link.
   function postText(post) {
     let best = "";
     for (const el of post.querySelectorAll(TEXT_CANDIDATES)) {
-      if (el.querySelector("p") || el.closest(".lip-bs")) continue;
+      if (el.querySelector("p") || el.closest(".lip-bs") || el.closest(PROFILE_LINKS)) continue;
       const t = el.innerText?.trim() || el.textContent.trim();
       if (t.length > best.length) best = t;
     }
     return best.length >= MIN_TEXT ? best : "";
   }
 
-  function color(score) {
-    if (score <= 30) return "low";
-    if (score <= 60) return "mid";
-    return "high";
-  }
+  // Green below 50, red from 50 up.
+  const color = (score) => (score < 50 ? "low" : "high");
 
   function render(post, key) {
     const r = results.get(key);
@@ -56,15 +58,15 @@
     }
     if (!r) {
       badge.dataset.state = "loading";
-      badge.textContent = "💩 …";
+      badge.textContent = "…";
       badge.title = "Bullshit Score: rating this post…";
     } else if (r.error) {
       badge.dataset.state = "error";
-      badge.textContent = "💩 ?";
+      badge.textContent = "?";
       badge.title = `Bullshit Score unavailable: ${r.error}`;
     } else {
       badge.dataset.state = color(r.score);
-      badge.textContent = `💩 ${r.score}`;
+      badge.textContent = String(r.score);
       badge.title = `Bullshit Score ${r.score}/100 — ${r.reason}`;
     }
   }

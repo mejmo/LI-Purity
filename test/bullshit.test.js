@@ -20,7 +20,9 @@ function fakeIntersectionObserver(window) {
 const LONG = "Thrilled to announce that after 10 years of hustle I have learned that success is a journey. Agree?";
 const FEED = `<main><div data-testid="mainFeed">
   <div role="listitem" componentkey="update-card-focusAAA"><p>Jane Doe</p><p>${LONG}</p></div>
-  <div role="listitem" componentkey="update-card-focusBBB"><p>Carousel without text</p></div>
+  <div role="listitem" componentkey="update-card-focusBBB"><p>Recommended for you</p>
+    <a href="https://www.linkedin.com/in/someone/"><p>Ralf Example</p><p>Problem-Solver @ Big Corp | Agentic Coding &amp; AI Enablement | Open-source founder | Speaker</p></a>
+    <a href="https://www.linkedin.com/company/acme/"><p>Acme Corp — We build the future of cloud-native, AI-first, developer-centric platforms.</p></a></div>
   <div role="listitem" componentkey="update-card-focusCCC"><p>We measured p99 latency across 40 services and cut it by 31% by switching the connection pool.</p></div>
 </div></main>`;
 
@@ -43,10 +45,10 @@ test("badges: scores posts with text, shows score and reason", async () => {
   await sleep(100);
 
   const asked = sent.filter((m) => m.type === "lip:bs-score");
-  assert.deepEqual(asked.map((m) => m.key).sort(), ["AAA", "CCC"], "post without text is skipped");
+  assert.deepEqual(asked.map((m) => m.key).sort(), ["AAA", "CCC"], "recommendation card (only profile headlines) is skipped");
   assert.equal(asked.find((m) => m.key === "AAA").text, LONG, "sends the post text, not the author line");
 
-  assert.equal(badge(document, "AAA").textContent, "💩 88");
+  assert.equal(badge(document, "AAA").textContent, "88", "just the number");
   assert.equal(badge(document, "AAA").dataset.state, "high");
   assert.match(badge(document, "AAA").title, /88\/100 — Hustle-flavoured nothing\./);
   assert.equal(badge(document, "CCC").dataset.state, "low");
@@ -60,7 +62,7 @@ test("badges: shows the error and does nothing when disabled", async () => {
     respond: (m) => (m.type === "lip:bs-settings" ? { enabled: true } : { ok: false, error: "OpenAI rejected the API key" }),
   });
   await sleep(100);
-  assert.equal(badge(err.document, "AAA").textContent, "💩 ?");
+  assert.equal(badge(err.document, "AAA").textContent, "?");
   assert.match(badge(err.document, "AAA").title, /rejected the API key/);
 
   const off = loadPage(FEED, {
@@ -84,7 +86,8 @@ test("badges: re-added after LinkedIn re-renders a post", async () => {
   post.replaceWith(post.cloneNode(true)); // fresh node, badge copied…
   document.querySelector("[componentkey='update-card-focusAAA'] > .lip-bs").remove(); // …then dropped
   await sleep(500);
-  assert.equal(badge(document, "AAA").textContent, "💩 50");
+  assert.equal(badge(document, "AAA").textContent, "50");
+  assert.equal(badge(document, "AAA").dataset.state, "high", "50 and up is red");
 });
 
 // ---- background side: OpenAI call, cache, errors -----------------------------
