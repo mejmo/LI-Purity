@@ -65,8 +65,9 @@ html[data-lip-busy] .artdeco-modal-overlay:has(.msg-cross-pillar-modal-delete-co
   color: #666666;
   pointer-events: none;
 }
-.lip-bs[data-state="low"]  { background: #16a34a; }
-.lip-bs[data-state="high"] { background: #dc2626; }
+.lip-bs[data-state="keep"] { background: #16a34a; }
+.lip-bs[data-state="skip"] { background: #d97706; }
+.lip-bs[data-state="hide"] { background: #dc2626; }
 .lip-bs[data-state="loading"] { background: #d1d5db; color: #6b7280; box-shadow: none; }
 
 /* Debug mode: show what would be hidden instead of hiding it. */

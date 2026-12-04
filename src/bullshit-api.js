@@ -5,7 +5,7 @@
  * Settings (chrome.storage.local "bsSettings"):
  *   { enabled: boolean, apiKey: string, model: string }
  * Cache (chrome.storage.local "bsCache"):
- *   { [postKey]: { score, reason, t } }
+ *   { ["<promptVersion>:<postKey>"]: { score, verdict, reason, takeaway, t } }
  */
 "use strict";
 
@@ -13,29 +13,59 @@ const BS_DEFAULT_MODEL = "gpt-6-luna";
 const BS_CACHE_MAX = 2000;
 const BS_MAX_PARALLEL = 3;
 const BS_MAX_CHARS = 3000;
+// Bump when the prompt or answer format changes: old cached scores are then
+// ignored instead of mixing two scoring systems.
+const BS_PROMPT_VERSION = "v2";
 
-const BS_PROMPT = `You rate LinkedIn posts on a "bullshit" scale from 0 to 100.
+const BS_PROMPT = `You are a critical LinkedIn content filter. Your objective is to separate meaningful, intellectually valuable content from professional bullshit.
+Evaluate each LinkedIn post for the following:
 
-High scores: empty buzzwords, vague "thought leadership", humblebragging,
-engagement bait ("Agree?", "Comment YES"), invented inspirational stories,
-one-line-per-sentence "broetry", self-promotion dressed up as insight,
-generic AI-written fluff, obvious statements presented as wisdom.
+* Substance: Does it provide useful information, original insights, practical knowledge or meaningful experience?
+* Authenticity: Does it communicate a genuine experience, or does it appear performative?
+* Evidence: Are claims supported by facts, data, concrete examples or credible reasoning?
+* Originality: Does it offer a fresh perspective, or does it recycle generic professional advice?
+* Self-promotion: Is the primary purpose to demonstrate the author's importance, intelligence, success or moral superiority?
+* Engagement bait: Does it manipulate emotions, manufacture controversy or artificially encourage comments?
+* Corporate bullshit: Does it use buzzwords, management clichés or unnecessarily complicated language to communicate simple ideas?
+* AI slop: Does it contain repetitive, formulaic, generic content without meaningful substance?
+* Information density: How much useful information is communicated relative to the length of the post?
 
-Low scores: concrete, specific, honest and useful content — real data,
-real experience with details, genuine questions, clear announcements.
+Assign a bullshit score from 0 to 100, where 0 represents genuinely valuable content and 100 represents complete bullshit.
+Do not penalize legitimate personal achievements, emotional experiences, marketing, or AI-assisted writing if they provide genuine value.
+Return:
 
-0 = no bullshit at all, 100 = pure bullshit.
-Give the score and one short, dry, witty reason (at most 15 words, English).`;
+* Bullshit score: 0–100
+* Verdict: KEEP / SKIP / HIDE
+* Main reason: One concise sentence
+* Useful takeaway: Extract the actual value, if any.
+
+Thresholds:
+
+* 0–30: KEEP
+* 31–60: SKIP
+* 61–100: HIDE
+
+Be skeptical, objective and demanding. Never confuse popularity, professional status or confident language with actual expertise.`;
 
 const BS_SCHEMA = {
   type: "object",
   properties: {
-    score: { type: "integer", description: "0 (none) to 100 (pure bullshit)" },
-    reason: { type: "string", description: "At most 15 words" },
+    score: { type: "integer", description: "Bullshit score, 0 (genuinely valuable) to 100 (complete bullshit)" },
+    verdict: { type: "string", enum: ["KEEP", "SKIP", "HIDE"] },
+    reason: { type: "string", description: "Main reason, one concise sentence" },
+    takeaway: { type: "string", description: "The actual useful value of the post, or an empty string if there is none" },
   },
-  required: ["score", "reason"],
+  required: ["score", "verdict", "reason", "takeaway"],
   additionalProperties: false,
 };
+
+// The verdict always follows the score thresholds, so colour and number agree
+// even if the model's own verdict drifts.
+function bsVerdict(score) {
+  if (score <= 30) return "KEEP";
+  if (score <= 60) return "SKIP";
+  return "HIDE";
+}
 
 async function bsGetSettings() {
   const { bsSettings = {} } = await chrome.storage.local.get("bsSettings");
@@ -93,7 +123,12 @@ async function bsCallOpenAI(text, { apiKey, model }) {
   try { parsed = JSON.parse(out); } catch { throw new BsError("Unexpected answer from OpenAI", "parse"); }
   const score = Math.max(0, Math.min(100, Math.round(Number(parsed.score))));
   if (!Number.isFinite(score)) throw new BsError("Unexpected answer from OpenAI", "parse");
-  return { score, reason: String(parsed.reason || "").slice(0, 160) };
+  return {
+    score,
+    verdict: bsVerdict(score),
+    reason: String(parsed.reason || "").slice(0, 300),
+    takeaway: String(parsed.takeaway || "").slice(0, 400),
+  };
 }
 
 // ---- cache ----------------------------------------------------------------
@@ -135,9 +170,13 @@ function bsRelease() {
   if (next) next(); else bsActive--;
 }
 
-async function bsScore(key, text) {
+async function bsScore(postKey, text) {
+  const key = `${BS_PROMPT_VERSION}:${postKey}`;
   const cached = await bsCacheGet(key);
-  if (cached) return { score: cached.score, reason: cached.reason, cached: true };
+  if (cached) {
+    const { t, ...result } = cached;
+    return { ...result, cached: true };
+  }
 
   if (bsInFlight.has(key)) return bsInFlight.get(key);
   const job = (async () => {

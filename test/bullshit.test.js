@@ -37,8 +37,8 @@ test("badges: scores posts with text, shows score and reason", async () => {
       if (m.type === "lip:bs-settings") return { enabled: true };
       if (m.type === "lip:bs-score") {
         return m.key === "AAA"
-          ? { ok: true, score: 88, reason: "Hustle-flavoured nothing." }
-          : { ok: true, score: 12, reason: "Actual numbers." };
+          ? { ok: true, score: 88, verdict: "HIDE", reason: "Hustle-flavoured nothing.", takeaway: "" }
+          : { ok: true, score: 12, verdict: "KEEP", reason: "Actual numbers.", takeaway: "Switching the pool cut p99 by 31%." };
       }
     },
   });
@@ -49,9 +49,10 @@ test("badges: scores posts with text, shows score and reason", async () => {
   assert.equal(asked.find((m) => m.key === "AAA").text, LONG, "sends the post text, not the author line");
 
   assert.equal(badge(document, "AAA").textContent, "88", "just the number");
-  assert.equal(badge(document, "AAA").dataset.state, "high");
-  assert.match(badge(document, "AAA").title, /88\/100 — Hustle-flavoured nothing\./);
-  assert.equal(badge(document, "CCC").dataset.state, "low");
+  assert.equal(badge(document, "AAA").dataset.state, "hide");
+  assert.equal(badge(document, "AAA").title, "Bullshit Score 88/100 · HIDE\n\nHustle-flavoured nothing.\n\nTakeaway: none");
+  assert.match(badge(document, "CCC").title, /Takeaway: Switching the pool cut p99 by 31%\./);
+  assert.equal(badge(document, "CCC").dataset.state, "keep");
   assert.equal(badge(document, "BBB"), null);
 });
 
@@ -79,7 +80,7 @@ test("badges: re-added after LinkedIn re-renders a post", async () => {
   const { document } = loadPage(FEED, {
     script: "bullshit.js",
     beforeScript: fakeIntersectionObserver,
-    respond: (m) => (m.type === "lip:bs-settings" ? { enabled: true } : { ok: true, score: 50, reason: "Meh." }),
+    respond: (m) => (m.type === "lip:bs-settings" ? { enabled: true } : { ok: true, score: 50, verdict: "SKIP", reason: "Meh.", takeaway: "" }),
   });
   await sleep(100);
   const post = document.querySelector("[componentkey='update-card-focusAAA']");
@@ -87,7 +88,7 @@ test("badges: re-added after LinkedIn re-renders a post", async () => {
   document.querySelector("[componentkey='update-card-focusAAA'] > .lip-bs").remove(); // …then dropped
   await sleep(500);
   assert.equal(badge(document, "AAA").textContent, "50");
-  assert.equal(badge(document, "AAA").dataset.state, "high", "50 and up is red");
+  assert.equal(badge(document, "AAA").dataset.state, "skip", "31–60 is SKIP (amber)");
 });
 
 // ---- background side: OpenAI call, cache, errors -----------------------------
@@ -113,6 +114,8 @@ function loadApi({ settings, fetchImpl }) {
   return { handle: (m) => ctx.bsHandleMessage(m), calls, store };
 }
 
+const call0Schema = (api) => api.calls[0].body.text.format.schema.required;
+
 const okResponse = (obj) => ({
   ok: true,
   status: 200,
@@ -122,13 +125,15 @@ const okResponse = (obj) => ({
 test("api: calls OpenAI once per post, then serves the cache", async () => {
   const api = loadApi({
     settings: { enabled: true, apiKey: "sk-test", model: "gpt-6-luna" },
-    fetchImpl: () => okResponse({ score: 140, reason: "Peak fluff." }),
+    fetchImpl: () => okResponse({ score: 140, verdict: "KEEP", reason: "Peak fluff.", takeaway: "" }),
   });
 
   const first = await api.handle({ type: "lip:bs-score", key: "AAA", text: LONG });
   assert.equal(first.ok, true);
   assert.equal(first.score, 100, "clamped to 0–100");
   assert.equal(first.reason, "Peak fluff.");
+  assert.equal(first.verdict, "HIDE", "verdict follows the score thresholds, not the model");
+  assert.deepEqual(call0Schema(api), ["score", "verdict", "reason", "takeaway"]);
 
   const call = api.calls[0];
   assert.equal(call.url, "https://api.openai.com/v1/responses");
@@ -139,6 +144,8 @@ test("api: calls OpenAI once per post, then serves the cache", async () => {
 
   const again = await api.handle({ type: "lip:bs-score", key: "AAA", text: LONG });
   assert.equal(again.cached, true);
+  assert.equal(again.verdict, "HIDE");
+  assert.ok(api.store.bsCache["v2:AAA"], "cache key carries the prompt version");
   assert.equal(api.calls.length, 1);
 });
 

@@ -44,8 +44,8 @@
     return best.length >= MIN_TEXT ? best : "";
   }
 
-  // Green below 50, red from 50 up.
-  const color = (score) => (score < 50 ? "low" : "high");
+  // Colour follows the verdict: KEEP (0–30) green, SKIP (31–60) amber, HIDE (61–100) red.
+  const VERDICT_STATE = { KEEP: "keep", SKIP: "skip", HIDE: "hide" };
 
   function render(post, key) {
     const r = results.get(key);
@@ -65,9 +65,13 @@
       badge.textContent = "?";
       badge.title = `Bullshit Score unavailable: ${r.error}`;
     } else {
-      badge.dataset.state = color(r.score);
+      badge.dataset.state = VERDICT_STATE[r.verdict] || "skip";
       badge.textContent = String(r.score);
-      badge.title = `Bullshit Score ${r.score}/100 — ${r.reason}`;
+      badge.title = [
+        `Bullshit Score ${r.score}/100 · ${r.verdict}`,
+        r.reason,
+        r.takeaway ? `Takeaway: ${r.takeaway}` : "Takeaway: none",
+      ].filter(Boolean).join("\n\n");
     }
   }
 
@@ -85,7 +89,9 @@
     } catch {
       res = { ok: false, error: "Extension was reloaded — refresh the page" };
     }
-    results.set(key, res?.ok ? { score: res.score, reason: res.reason } : { error: res?.error || "unknown error" });
+    results.set(key, res?.ok
+      ? { score: res.score, verdict: res.verdict, reason: res.reason, takeaway: res.takeaway }
+      : { error: res?.error || "unknown error" });
     // The post node may have been re-rendered meanwhile; update every copy.
     for (const p of document.querySelectorAll(POST_SELECTOR)) {
       if (postKey(p) === key) render(p, key);

@@ -36,7 +36,7 @@ $("save").addEventListener("click", async () => {
 $("test").addEventListener("click", async () => {
   status("Asking OpenAI…");
   const r = await chrome.runtime.sendMessage({ type: "lip:bs-test", settings: current() });
-  if (r?.ok) status(`Works ✓ Sample post scored ${r.score}/100: “${r.reason}”`, "ok");
+  if (r?.ok) status(`Works ✓ Sample post scored ${r.score}/100 (${r.verdict}): “${r.reason}”`, "ok");
   else status(r?.error || "Test failed", "err");
 });
 
