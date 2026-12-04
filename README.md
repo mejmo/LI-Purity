@@ -10,6 +10,7 @@
 ![Manifest V3](https://img.shields.io/badge/Manifest-V3-16a34a)
 ![JavaScript](https://img.shields.io/badge/code-vanilla%20JS-F7DF1E?logo=javascript&logoColor=black)
 ![No tracking](https://img.shields.io/badge/tracking-none-0d9488)
+![OpenAI](https://img.shields.io/badge/Bullshit%20Score-OpenAI-412991?logo=openai&logoColor=white)
 
 ![Before and after: promoted posts, sidebar ads, puzzles, the Premium upsell and sponsored messages are gone](docs/before-after.png)
 
@@ -19,6 +20,12 @@
 - **Sidebar ads** and the **Today's puzzles** card
 - The **Premium / Advertise on LinkedIn** upsell card
 - **Sponsored messages**: hidden right away, then **permanently deleted** from your inbox on LinkedIn. InMail and normal conversations are never touched.
+
+## 💩 Bullshit Score (optional)
+
+Every feed post gets a 0–100 score in its top-right corner, rated by OpenAI: green for concrete and useful, red for buzzword fluff, humblebrags and engagement bait. Hover it for a one-line reason.
+
+To turn it on: click the extension icon → **💩 Bullshit Score settings**, tick the box, paste your own [OpenAI API key](https://platform.openai.com/api-keys) and click **Test key**. It uses `gpt-6-luna` (OpenAI's low-cost model) by default, scores only posts you scroll to, and caches every score, so each post is rated once.
 
 ## Stats
 
@@ -41,7 +48,9 @@ To update, pull or download the new version, then click the reload icon on the e
 
 ## Privacy
 
-Everything runs locally in your browser. No data is collected or sent anywhere; the stats are stored in Chrome's local extension storage.
+Everything runs locally in your browser and nothing is collected; stats are stored in Chrome's local extension storage.
+
+The one exception is the optional Bullshit Score: when you turn it on, the text of the posts you scroll past is sent to OpenAI with your own API key, and nowhere else. The key stays in this browser.
 
 ## Development
 

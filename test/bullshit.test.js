@@ -1,0 +1,157 @@
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+const { loadPage, sleep } = require("./helpers");
+
+// ---- content side: badges ---------------------------------------------------
+
+// jsdom has no IntersectionObserver: report everything as visible at once.
+function fakeIntersectionObserver(window) {
+  window.IntersectionObserver = class {
+    constructor(cb) { this.cb = cb; }
+    observe(el) { setTimeout(() => this.cb([{ isIntersecting: true, target: el }]), 0); }
+    unobserve() {}
+  };
+}
+
+const LONG = "Thrilled to announce that after 10 years of hustle I have learned that success is a journey. Agree?";
+const FEED = `<main><div data-testid="mainFeed">
+  <div role="listitem" componentkey="update-card-focusAAA"><p>Jane Doe</p><p>${LONG}</p></div>
+  <div role="listitem" componentkey="update-card-focusBBB"><p>Carousel without text</p></div>
+  <div role="listitem" componentkey="update-card-focusCCC"><p>We measured p99 latency across 40 services and cut it by 31% by switching the connection pool.</p></div>
+</div></main>`;
+
+const badge = (document, key) =>
+  document.querySelector(`[componentkey='update-card-focus${key}'] > .lip-bs`);
+
+test("badges: scores posts with text, shows score and reason", async () => {
+  const { document, sent } = loadPage(FEED, {
+    script: "bullshit.js",
+    beforeScript: fakeIntersectionObserver,
+    respond: (m) => {
+      if (m.type === "lip:bs-settings") return { enabled: true };
+      if (m.type === "lip:bs-score") {
+        return m.key === "AAA"
+          ? { ok: true, score: 88, reason: "Hustle-flavoured nothing." }
+          : { ok: true, score: 12, reason: "Actual numbers." };
+      }
+    },
+  });
+  await sleep(100);
+
+  const asked = sent.filter((m) => m.type === "lip:bs-score");
+  assert.deepEqual(asked.map((m) => m.key).sort(), ["AAA", "CCC"], "post without text is skipped");
+  assert.equal(asked.find((m) => m.key === "AAA").text, LONG, "sends the post text, not the author line");
+
+  assert.equal(badge(document, "AAA").textContent, "💩 88");
+  assert.equal(badge(document, "AAA").dataset.state, "high");
+  assert.match(badge(document, "AAA").title, /88\/100 — Hustle-flavoured nothing\./);
+  assert.equal(badge(document, "CCC").dataset.state, "low");
+  assert.equal(badge(document, "BBB"), null);
+});
+
+test("badges: shows the error and does nothing when disabled", async () => {
+  const err = loadPage(FEED, {
+    script: "bullshit.js",
+    beforeScript: fakeIntersectionObserver,
+    respond: (m) => (m.type === "lip:bs-settings" ? { enabled: true } : { ok: false, error: "OpenAI rejected the API key" }),
+  });
+  await sleep(100);
+  assert.equal(badge(err.document, "AAA").textContent, "💩 ?");
+  assert.match(badge(err.document, "AAA").title, /rejected the API key/);
+
+  const off = loadPage(FEED, {
+    script: "bullshit.js",
+    beforeScript: fakeIntersectionObserver,
+    respond: (m) => (m.type === "lip:bs-settings" ? { enabled: false } : undefined),
+  });
+  await sleep(100);
+  assert.equal(off.document.querySelectorAll(".lip-bs").length, 0);
+  assert.equal(off.sent.filter((m) => m.type === "lip:bs-score").length, 0);
+});
+
+test("badges: re-added after LinkedIn re-renders a post", async () => {
+  const { document } = loadPage(FEED, {
+    script: "bullshit.js",
+    beforeScript: fakeIntersectionObserver,
+    respond: (m) => (m.type === "lip:bs-settings" ? { enabled: true } : { ok: true, score: 50, reason: "Meh." }),
+  });
+  await sleep(100);
+  const post = document.querySelector("[componentkey='update-card-focusAAA']");
+  post.replaceWith(post.cloneNode(true)); // fresh node, badge copied…
+  document.querySelector("[componentkey='update-card-focusAAA'] > .lip-bs").remove(); // …then dropped
+  await sleep(500);
+  assert.equal(badge(document, "AAA").textContent, "💩 50");
+});
+
+// ---- background side: OpenAI call, cache, errors -----------------------------
+
+function loadApi({ settings, fetchImpl }) {
+  const store = { bsSettings: settings };
+  const calls = [];
+  const ctx = {
+    console,
+    chrome: {
+      storage: {
+        local: {
+          get: async (k) => ({ [k]: store[k] && JSON.parse(JSON.stringify(store[k])) }),
+          set: async (o) => Object.assign(store, o),
+          remove: async (k) => { delete store[k]; },
+        },
+      },
+    },
+    fetch: async (url, opts) => { calls.push({ url, body: JSON.parse(opts.body), auth: opts.headers.Authorization }); return fetchImpl(); },
+  };
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "src", "bullshit-api.js"), "utf8"), ctx);
+  return { handle: (m) => ctx.bsHandleMessage(m), calls, store };
+}
+
+const okResponse = (obj) => ({
+  ok: true,
+  status: 200,
+  json: async () => ({ output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify(obj) }] }] }),
+});
+
+test("api: calls OpenAI once per post, then serves the cache", async () => {
+  const api = loadApi({
+    settings: { enabled: true, apiKey: "sk-test", model: "gpt-6-luna" },
+    fetchImpl: () => okResponse({ score: 140, reason: "Peak fluff." }),
+  });
+
+  const first = await api.handle({ type: "lip:bs-score", key: "AAA", text: LONG });
+  assert.equal(first.ok, true);
+  assert.equal(first.score, 100, "clamped to 0–100");
+  assert.equal(first.reason, "Peak fluff.");
+
+  const call = api.calls[0];
+  assert.equal(call.url, "https://api.openai.com/v1/responses");
+  assert.equal(call.auth, "Bearer sk-test");
+  assert.equal(call.body.model, "gpt-6-luna");
+  assert.equal(call.body.text.format.type, "json_schema");
+  assert.equal(call.body.input[1].content, LONG);
+
+  const again = await api.handle({ type: "lip:bs-score", key: "AAA", text: LONG });
+  assert.equal(again.cached, true);
+  assert.equal(api.calls.length, 1);
+});
+
+test("api: clear errors for no key, off, and a bad key", async () => {
+  const nokey = loadApi({ settings: { enabled: true, apiKey: "" }, fetchImpl: () => okResponse({}) });
+  assert.equal((await nokey.handle({ type: "lip:bs-score", key: "X", text: LONG })).code, "nokey");
+  assert.equal(nokey.calls.length, 0);
+
+  const off = loadApi({ settings: { enabled: false, apiKey: "sk-test" }, fetchImpl: () => okResponse({}) });
+  assert.equal((await off.handle({ type: "lip:bs-settings" })).enabled, false);
+
+  const bad = loadApi({
+    settings: { enabled: true, apiKey: "sk-bad" },
+    fetchImpl: () => ({ ok: false, status: 401, json: async () => ({ error: { message: "Incorrect API key" } }) }),
+  });
+  const r = await bad.handle({ type: "lip:bs-score", key: "X", text: LONG });
+  assert.equal(r.ok, false);
+  assert.equal(r.code, "auth");
+});

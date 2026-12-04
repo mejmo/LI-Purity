@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>LI Purity options</title>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <main>
+    <header>
+      <img src="../icons/icon48.png" width="40" height="40" alt="">
+      <div>
+        <h1>LI Purity</h1>
+        <p class="muted">Options</p>
+      </div>
+    </header>
+
+    <section class="card">
+      <h2>💩 Bullshit Score</h2>
+      <p>Shows a 0–100 score on every feed post, rated by OpenAI. 0 = concrete and useful, 100 = pure buzzword fluff. Hover the score for the reason.</p>
+
+      <label class="toggle">
+        <input type="checkbox" id="enabled">
+        <span>Show Bullshit Score on feed posts</span>
+      </label>
+
+      <label for="apiKey">OpenAI API key</label>
+      <div class="row">
+        <input type="password" id="apiKey" placeholder="sk-…" autocomplete="off" spellcheck="false">
+        <button type="button" id="showKey" class="secondary">Show</button>
+      </div>
+      <p class="hint">Create one at platform.openai.com → API keys. It is stored only in this browser and sent only to OpenAI.</p>
+
+      <label for="model">Model</label>
+      <input type="text" id="model" spellcheck="false">
+      <p class="hint">Default <code>gpt-6-luna</code>, OpenAI's low-cost model. Scores are cached, so each post is rated once.</p>
+
+      <div class="actions">
+        <button type="button" id="save">Save</button>
+        <button type="button" id="test" class="secondary">Test key</button>
+        <button type="button" id="clear" class="link">Clear score cache</button>
+      </div>
+      <p id="status" role="status"></p>
+
+      <div class="privacy">
+        <strong>Privacy:</strong> when this is on, the text of the posts you scroll past is sent to OpenAI with your key to be rated. Nothing else leaves your browser. Turn it off to stop.
+      </div>
+    </section>
+  </main>
+  <script src="options.js"></script>
+</body>
+</html>

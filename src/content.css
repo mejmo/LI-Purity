@@ -29,6 +29,31 @@ html[data-lip-busy] .artdeco-modal-overlay:has(.msg-cross-pillar-modal-delete-co
   visibility: hidden !important;
 }
 
+/* ---- Bullshit Score pill, top-right of a feed post, left of LinkedIn's
+   "…" and "✕" buttons. */
+[data-lip-bs-host] {
+  position: relative !important;
+}
+.lip-bs {
+  position: absolute;
+  top: 8px;
+  right: 76px;
+  z-index: 3;
+  padding: 2px 9px;
+  border-radius: 12px;
+  font: 600 12px/18px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  white-space: nowrap;
+  cursor: help;
+  background: #eef0f2;
+  color: #4b5563;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+}
+.lip-bs[data-state="low"]  { background: #dcf4e4; color: #146c2e; }
+.lip-bs[data-state="mid"]  { background: #fff1c2; color: #8a5a00; }
+.lip-bs[data-state="high"] { background: #fde2e1; color: #b42318; }
+.lip-bs[data-state="error"] { background: #eef0f2; color: #6b7280; }
+.lip-bs[data-state="loading"] { opacity: 0.7; }
+
 /* Debug mode: show what would be hidden instead of hiding it. */
 html[data-lip-debug] [data-lip-hidden] {
   display: block !important;
