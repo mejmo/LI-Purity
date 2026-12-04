@@ -36,16 +36,16 @@ html[data-lip-busy] .artdeco-modal-overlay:has(.msg-cross-pillar-modal-delete-co
 }
 .lip-bs {
   position: absolute;
-  top: 2px;
+  top: 3px;
   right: 74px;
   z-index: 3;
-  width: 36px;
-  height: 36px;
+  width: 33px;
+  height: 33px;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  font: 700 15px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font: 700 14px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   font-variant-numeric: tabular-nums;
   color: #ffffff;
   background: #9ca3af;
