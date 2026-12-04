@@ -53,6 +53,18 @@ html[data-lip-busy] .artdeco-modal-overlay:has(.msg-cross-pillar-modal-delete-co
   cursor: help;
   user-select: none;
 }
+/* Small caption to the left of the circle. */
+.lip-bs::before {
+  content: "Bullshit Score";
+  position: absolute;
+  right: calc(100% + 6px);
+  top: 50%;
+  transform: translateY(-50%);
+  white-space: nowrap;
+  font: 600 11px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: #666666;
+  pointer-events: none;
+}
 .lip-bs[data-state="low"]  { background: #16a34a; }
 .lip-bs[data-state="high"] { background: #dc2626; }
 .lip-bs[data-state="loading"] { background: #d1d5db; color: #6b7280; box-shadow: none; }
