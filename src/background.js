@@ -42,6 +42,25 @@ function recordBlocks(type, n) {
   return queue;
 }
 
+// Sponsored messages deleted on LinkedIn, newest first, so the popup can
+// show what was removed (key "deletedMessages").
+const KEEP_MESSAGES = 100;
+function recordDeletedMessage(message) {
+  queue = queue.then(async () => {
+    const { deletedMessages = [] } = await chrome.storage.local.get("deletedMessages");
+    const str = (v, max) => String(v || "").slice(0, max);
+    deletedMessages.unshift({
+      sender: str(message?.sender, 200),
+      snippet: str(message?.snippet, 500),
+      body: str(message?.body, 4000),
+      time: str(message?.time, 50),
+      deletedAt: Date.now(),
+    });
+    await chrome.storage.local.set({ deletedMessages: deletedMessages.slice(0, KEEP_MESSAGES) });
+  }).catch((e) => console.error("[LI Purity] deleted messages", e));
+  return queue;
+}
+
 function setBadge(tabId, count) {
   if (tabId == null) return;
   chrome.action.setBadgeText({ tabId, text: count ? String(count) : "" });
@@ -68,6 +87,13 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       setBadge(tabId, msg.tabCount);
       recordBlocks(msg.reason || "promoted", msg.n || 1);
       break;
+    case "lip:deleted-message":
+      recordDeletedMessage(msg.message);
+      break;
+    case "lip:clear-deleted":
+      queue = queue.then(() => chrome.storage.local.remove("deletedMessages"));
+      queue.then(() => sendResponse({ ok: true }));
+      return true; // async response
     case "lip:reset":
       queue = queue.then(() => chrome.storage.local.set({ stats: emptyStats() }));
       queue.then(() => sendResponse({ ok: true }));

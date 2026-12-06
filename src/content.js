@@ -189,8 +189,35 @@
     return !!pill && isPromotedText(pill.textContent);
   }
 
+  // Right after the inbox loads LinkedIn is still setting up the list and the
+  // open conversation; a delete clicked then can close the dialog without
+  // deleting anything. So: wait for the inbox to settle, count a delete as
+  // done only when the conversation is actually gone, and retry otherwise.
+  const SETTLE_MS = 2500;
+  const ATTEMPTS = 3;
+  const RETRY_MS = 3000;
+  const GONE_TIMEOUT_MS = 6000;
+
   const deleteQueue = [];
   let deleting = false;
+  let settleTimer = 0;
+  // If LinkedIn re-renders a list item, the old element disappears and a new
+  // one shows up; count tries per sender so that can't turn into a loop.
+  const MAX_QUEUED_PER_SENDER = 3;
+  const queuedBySender = new Map();
+  const senderOf = (li) => li.querySelector("h3")?.textContent.trim() || "";
+
+  // What the popup shows for a deleted conversation: who sent it, the list
+  // preview and, if the conversation was open, the full message text.
+  const clean = (s) => (s || "").replace(/\s+/g, " ").trim();
+  function messageRecord(li) {
+    const sender = senderOf(li);
+    const snippet = clean(li.querySelector(".msg-conversation-card__message-snippet, .msg-conversation-card__message-snippet-body, p")?.textContent);
+    const time = clean(li.querySelector("time, .msg-conversation-listitem__time-stamp")?.textContent);
+    const thread = document.querySelector(".msg-spinmail-thread-presenter");
+    const body = thread && sender && thread.textContent.includes(sender) ? clean(thread.textContent).slice(0, 4000) : "";
+    return { sender, snippet, time, body };
+  }
 
   function scanMessages() {
     for (const li of document.querySelectorAll(CONVO_ITEM)) {
@@ -198,9 +225,15 @@
       // Collapsed rather than display:none — LinkedIn doesn't render the
       // options menu of an element that isn't rendered, and we need it.
       hidePost(li, "sponsored-message", { attr: "data-lip-collapsed" });
+      const sender = senderOf(li);
+      const n = queuedBySender.get(sender) || 0;
+      if (n >= MAX_QUEUED_PER_SENDER) continue; // stays hidden, no more tries
+      queuedBySender.set(sender, n + 1);
       deleteQueue.push(li);
     }
-    if (deleteQueue.length && !deleting) processDeleteQueue();
+    if (deleteQueue.length && !deleting && !settleTimer) {
+      settleTimer = setTimeout(() => { settleTimer = 0; processDeleteQueue(); }, SETTLE_MS);
+    }
   }
 
   async function processDeleteQueue() {
@@ -209,10 +242,16 @@
     try {
       while (deleteQueue.length) {
         const li = deleteQueue.shift();
-        if (!li.isConnected) continue;
-        const ok = await deleteConversation(li);
+        const record = messageRecord(li); // read now: the element is gone afterwards
+        let ok = false;
+        for (let attempt = 1; attempt <= ATTEMPTS && li.isConnected && !ok; attempt++) {
+          if (attempt > 1) await sleep(RETRY_MS);
+          ok = await deleteConversation(li);
+          log(ok ? "deleted sponsored conversation" : `delete attempt ${attempt} failed`, li);
+        }
+        if (!li.isConnected) ok = true; // gone, whichever attempt did it
         li.setAttribute("data-lip-delete", ok ? "done" : "failed");
-        log(ok ? "deleted sponsored conversation" : "could not delete sponsored conversation", li);
+        if (ok) send({ type: "lip:deleted-message", message: record });
         await sleep(500);
       }
     } finally {
@@ -221,6 +260,8 @@
     }
   }
 
+  // One attempt: menu → "Delete conversation" → confirm, then wait until
+  // LinkedIn removes the conversation from the list.
   async function deleteConversation(li) {
     const button = li.querySelector(CONVO_MENU_BUTTON);
     if (!button) return false;
@@ -242,7 +283,9 @@
       return false;
     }
     confirm.click();
-    return !!(await waitFor(() => !document.querySelector(DELETE_DIALOG)));
+    const gone = await waitFor(() => !li.isConnected, GONE_TIMEOUT_MS);
+    if (!gone) document.querySelector(DELETE_DIALOG)?.querySelector(DELETE_CANCEL)?.click();
+    return !!gone;
   }
 
   function scanSidebar() {

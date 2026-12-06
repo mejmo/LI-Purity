@@ -62,7 +62,7 @@ test("left sidebar: hides the Premium/Advertise upsell card, not the profile car
 });
 
 test("messaging: deletes Sponsored conversations only", async () => {
-  const item = (name, pill) => `<li class="msg-conversation-listitem" data-name="${name}"><div><span>${name}</span>
+  const item = (name, pill) => `<li class="msg-conversation-listitem" data-name="${name}"><div><h3>${name}</h3><p class="msg-conversation-card__message-snippet">Hi from ${name}</p>
     ${pill ? `<span class="msg-conversation-card__pill">${pill}</span>` : ""}
     <div class="artdeco-dropdown"><button class="msg-thread-actions__control" aria-expanded="false"></button><div class="menu"></div></div></div></li>`;
   const deleted = [];
@@ -103,10 +103,12 @@ test("messaging: deletes Sponsored conversations only", async () => {
   });
 
   assert.deepEqual(hiddenReasons(document, "data-lip-collapsed"), ["sponsored-message"]);
-  await sleep(2000);
+  await sleep(4500); // inbox settle delay (2.5s) + menu/dialog round trip
 
   assert.deepEqual(deleted, ["Ad"]);
   assert.deepEqual([...document.querySelectorAll("li")].map((l) => l.dataset.name), ["Recruiter", "Friend"]);
   assert.ok(!document.documentElement.hasAttribute("data-lip-busy"));
   assert.equal(blockedTotal(sent), 1);
+  assert.deepEqual(sent.filter((m) => m.type === "lip:deleted-message").map((m) => ({ ...m.message })),
+    [{ sender: "Ad", snippet: "Hi from Ad", time: "", body: "" }], "deleted message is reported for the popup");
 });
