@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "LI Purity",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Cleaner LinkedIn: removes promoted posts, sidebar ads and upsells, deletes sponsored messages, and rates posts for bullshit.",
   "icons": {
     "16": "icons/icon16.png",
